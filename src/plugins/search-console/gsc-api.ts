@@ -22,12 +22,12 @@ export interface SearchAnalyticsRow {
 }
 
 /** Cria JWT assinado com RS256 para autenticar no Google OAuth2 */
-function createJWT(credentials: GSCCredentials): string {
+function createJWT(credentials: GSCCredentials, scope = 'https://www.googleapis.com/auth/webmasters.readonly'): string {
     const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
     const now = Math.floor(Date.now() / 1000);
     const payload = Buffer.from(JSON.stringify({
         iss: credentials.client_email,
-        scope: 'https://www.googleapis.com/auth/webmasters.readonly',
+        scope,
         aud: 'https://oauth2.googleapis.com/token',
         exp: now + 3600,
         iat: now,
@@ -41,8 +41,8 @@ function createJWT(credentials: GSCCredentials): string {
 }
 
 /** Troca JWT por access token OAuth2 */
-export async function getAccessToken(credentials: GSCCredentials): Promise<string> {
-    const jwt = createJWT(credentials);
+export async function getAccessToken(credentials: GSCCredentials, scope?: string): Promise<string> {
+    const jwt = createJWT(credentials, scope);
     const res = await fetch('https://oauth2.googleapis.com/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -57,6 +57,27 @@ export async function getAccessToken(credentials: GSCCredentials): Promise<strin
     }
     const data = await res.json();
     return data.access_token as string;
+}
+
+export async function requestUrlIndexing(url: string, credentials: GSCCredentials): Promise<any> {
+    const token = await getAccessToken(credentials, 'https://www.googleapis.com/auth/indexing');
+    const res = await fetch('https://indexing.googleapis.com/v3/urlNotifications:publish', {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            url,
+            type: 'URL_UPDATED',
+        }),
+    });
+
+    const payload = await res.json().catch(async () => ({ error: { message: await res.text() } }));
+    if (!res.ok) {
+        throw new Error(payload?.error?.message || `Erro Indexing API (${res.status})`);
+    }
+    return payload;
 }
 
 /** Consulta a Search Analytics API do GSC */

@@ -190,7 +190,7 @@ export default function SettingsGSC() {
                 <div className="bg-slate-50 rounded-xl p-4 mb-4 text-xs text-slate-600 space-y-1.5 leading-relaxed">
                     <p className="font-semibold text-slate-700 mb-2">Como obter o JSON:</p>
                     <p>① No Google Cloud, crie um projeto (ou use um existente)</p>
-                    <p>② Ative a API <strong>Google Search Console API</strong></p>
+                    <p>② Ative a API <strong>Google Search Console API e Web Search Indexing API</strong></p>
                     <p>③ Crie um Service Account → gere uma chave JSON → baixe o arquivo</p>
                     <p>④ No Search Console, adicione o e-mail do service account como usuário com permissão de <strong>leitura</strong></p>
                     <p>⑤ Cole o conteúdo do arquivo JSON no campo abaixo</p>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Plus, Search, Loader2, Trash2, Edit3, AlertCircle, Save, ChevronUp, ChevronDown, Check, X, CalendarClock } from 'lucide-react';
+import { FileText, Plus, Search, Loader2, Trash2, Edit3, AlertCircle, Save, ChevronUp, ChevronDown, Check, X, CalendarClock, Send } from 'lucide-react';
 import { triggerToast } from './CmsToaster';
 import { githubApi } from '../../lib/adminApi';
 
@@ -19,6 +19,7 @@ export default function PostsManager() {
     const [sortField, setSortField] = useState<'title' | 'pubDate'>('pubDate');
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [selectedPosts, setSelectedPosts] = useState<string[]>([]);
+    const [indexingSlug, setIndexingSlug] = useState<string | null>(null);
     const itemsPerPage = 20;
 
     useEffect(() => { fetchInitialData(); }, []);
@@ -140,6 +141,34 @@ export default function PostsManager() {
             triggerToast(`Erro: ${e.message}`, 'error');
         } finally {
             setSaving(false);
+        }
+    };
+
+    const requestIndexing = async (post: any) => {
+        if (post.draft) {
+            triggerToast('Publique o post antes de solicitar indexacao.', 'info');
+            return;
+        }
+
+        const url = new URL(`/${post.slug}/`, window.location.origin).toString();
+        setIndexingSlug(post.slug);
+        triggerToast('Enviando URL para a Indexing API...', 'progress', 35);
+
+        try {
+            const res = await fetch('/api/admin/plugins/search-console/request-indexing', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) {
+                throw new Error(data.message || 'Erro ao solicitar indexacao.');
+            }
+            triggerToast('Solicitacao de indexacao enviada ao Google!', 'success', 100, url);
+        } catch (err: any) {
+            triggerToast(`Erro: ${err.message}`, 'error');
+        } finally {
+            setIndexingSlug(null);
         }
     };
 
@@ -267,6 +296,14 @@ export default function PostsManager() {
                                             <td className="py-4 px-4 text-right">
                                                 <div className="flex items-center justify-end gap-2">
                                                     <button onClick={() => handleQuickAction(post)} title="Edição Rápida" className="p-2 text-slate-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"><Edit3 className="w-4 h-4" /></button>
+                                                    <button
+                                                        onClick={() => requestIndexing(post)}
+                                                        disabled={post.draft || indexingSlug === post.slug}
+                                                        title={post.draft ? 'Publique o post antes de solicitar indexacao' : 'Solicitar indexacao'}
+                                                        className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                                    >
+                                                        {indexingSlug === post.slug ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                                                    </button>
                                                     <a href={`/admin/posts/edit?file=${encodeURIComponent(post.path)}`} title="Editar Completo" className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"><FileText className="w-4 h-4" /></a>
                                                     <button onClick={() => handleDelete(post.path, post.sha, post.title)} title="Excluir" className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"><Trash2 className="w-4 h-4" /></button>
                                                 </div>
